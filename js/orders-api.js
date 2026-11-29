@@ -30,4 +30,14 @@ const realOrderApi = {
   adminRemove: (id) => api(`/admin/reservations/${id}`, { method: "DELETE" }),
 };
 
-const OrderApi = USE_MOCK.orders ? mockOrderApi : realOrderApi;
+/* ---------- Réservations pas encore branchées ----------
+ * Avec auth: false, la simulation ne reconnaît pas les vrais jetons et répondrait 401,
+ * ce qui déconnecterait l'utilisateur (handleAuthError) dès qu'une page charge des commandes
+ * (Mon compte, Admin > Comptes…). On renvoie donc une erreur 501 qui s'affiche sans déconnecter. */
+const unavailableOrderApi = Object.fromEntries(
+  Object.keys(realOrderApi).map((name) => [name, () => Promise.reject(
+    new ApiError(501, "Les réservations ne sont pas encore disponibles (routes en cours de développement côté back)."),
+  )]),
+);
+
+const OrderApi = !USE_MOCK.orders ? realOrderApi : USE_MOCK.auth ? mockOrderApi : unavailableOrderApi;
