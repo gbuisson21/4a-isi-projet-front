@@ -14,13 +14,16 @@ Le choix se fait par domaine dans `js/api.js` :
 
 ```js
 const USE_MOCK = {
-  catalog: true, // produits, menus (public + admin), planning
-  auth: true,    // inscription, connexion, profil, comptes (admin)
-  orders: true,  // réservations (utilisateur + admin)
+  catalog: true,      // produits, menus et planning en lecture (pages publiques)
+  catalogAdmin: true, // page Admin › Menus
+  auth: true,         // inscription, connexion, profil, comptes (admin)
+  orders: true,       // réservations (utilisateur + admin)
 };
 ```
 
-Passer un domaine à `false` dès que ses routes sont prêtes côté back. **`orders: true` nécessite `auth: true`** : la simulation ne reconnaît que ses propres jetons.
+Passer un domaine à `false` dès que ses routes sont prêtes côté back. **`orders` et `catalogAdmin` doivent avoir la même valeur que `auth`** : la simulation et le vrai back ne reconnaissent chacun que leurs propres jetons.
+
+⚠️ Avec `catalog: false` et `orders: true`, le panier contient de vrais produits mais la réservation simulée les cherche dans les données de démo : une commande peut échouer (404) ou viser un autre produit. Pour tester les réservations, garder `catalog` et `orders` sur la même valeur.
 
 Quand tout est à `false`, `js/mock.js` peut être supprimé, avec sa balise `<script>` dans chaque page.
 
@@ -31,7 +34,7 @@ Comptes de démo : `admin` / `admin1234`, `alice` / `alice1234`, `bob` / `bob123
 | Besoin | Utilisé par | État |
 |---|---|---|
 | `GET /api/admin/users` → `User[]` | Admin › Comptes | ❌ absent d'`API.md` |
-| `GET /api/menus` avec `date` **optionnel** | Page Menus, filtre « Tous » | ⚠️ optionnel dans `API.md`, mais obligatoire dans le back actuel |
+| `GET /api/menus` avec `date` **optionnel** | Page Menus (filtre « Tous »), Admin › Menus | ✅ corrigé (branche back `feat/menus-date-optional`) |
 | Champ `validation_token` dans `Reservation` | QR code de retrait (`js/qrcode.js`) | ❌ absent : un faux QR est généré à partir du numéro de commande en attendant |
 
 ## Organisation du code
@@ -44,7 +47,7 @@ Toutes les pages chargent les mêmes scripts communs, dans cet ordre, puis le sc
 | `js/utils.js` | Formats (prix, dates), helpers DOM, `flash()`, affichage des menus |
 | `js/mock.js` | **Simulation du back** (données de démo + faux services) |
 | `js/auth.js` | Session, `AuthApi`, `requireRole()`, `loginUrl()` |
-| `js/catalog-api.js` | `ProductsApi`, `MenusApi`, `PlanningApi` |
+| `js/catalog-api.js` | `ProductsApi`, `MenusApi`, `PlanningApi` (public) ; `AdminProductsApi`, `AdminMenusApi` (admin) |
 | `js/orders-api.js` | `OrderApi`, statuts de commande (`ORDER_STATUS`) |
 | `js/cart.js` | Panier, boutons « Ajouter », fenêtre de réservation |
 | `js/layout.js` | En-tête et sous-menu admin (générés, une seule source) |
@@ -53,7 +56,7 @@ Scripts spécifiques : `js/qrcode.js` (QR des réservations), `js/admin-scanner.
 
 Règles suivies :
 
-- **Les pages n'appellent jamais `api()` ni `mock.js` directement** : uniquement `ProductsApi`, `MenusApi`, `PlanningApi`, `AuthApi`, `OrderApi`. Chaque service a une version réelle et une version simulée de même forme.
+- **Les pages n'appellent jamais `api()` ni `mock.js` directement** : uniquement `ProductsApi`, `MenusApi`, `PlanningApi`, `AdminProductsApi`, `AdminMenusApi`, `AuthApi`, `OrderApi`. Chaque service a une version réelle et une version simulée de même forme.
 - **Le 401 est géré une seule fois** (`handleAuthError` dans `api.js`) : la session est vidée et l'utilisateur renvoyé vers la connexion. Les routes où un 401 a un autre sens (connexion, ancien mot de passe faux) passent `handleAuth: false`.
 - **Tout texte venant de l'API passe par `escapeHtml()`** avant d'être inséré dans la page.
 - **Les droits côté front ne servent qu'à l'affichage** (`requireRole`) : le back doit vérifier le rôle sur chaque route admin.
