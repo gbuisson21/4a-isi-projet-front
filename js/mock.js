@@ -137,14 +137,90 @@ const MockDb = (() => {
 
 /* ---------- Catalogue : produits, menus, planning ---------- */
 
-const mockProductsApi = {
-  list: () => MockDb.respond(() => MockDb.products),
-  get: (id) => MockDb.respond(() => {
+/* Produits et fermetures : les modifications simulées restent en mémoire (perdues au rechargement). */
+const mockProductsApi = (() => {
+  function find(id) {
     const product = MockDb.products.find((p) => p.id === Number(id));
     if (!product) throw new ApiError(404, "Produit introuvable.");
     return product;
-  }),
-};
+  }
+  function validate({ name, price, stock }) {
+    if (name !== undefined && (typeof name !== "string" || !name.trim())) throw new ApiError(422, "name : champ requis");
+    if (price !== undefined && (typeof price !== "number" || Number.isNaN(price) || price <= 0)) throw new ApiError(422, "price : doit être > 0");
+    if (stock !== undefined && (!Number.isInteger(stock) || stock < 0)) throw new ApiError(422, "stock : doit être un entier ≥ 0");
+  }
+
+  return {
+    list: () => MockDb.respond(() => MockDb.products),
+    get: (id) => MockDb.respond(() => find(id)),
+
+    create: (body) => MockDb.respond(() => {
+      MockDb.currentAdmin();
+      const data = { stock: 0, ...body };
+      if (data.name === undefined || data.price === undefined) throw new ApiError(422, "name, price : champs requis");
+      validate(data);
+      const product = { id: Math.max(0, ...MockDb.products.map((p) => p.id)) + 1, name: data.name.trim(), price: data.price, stock: data.stock };
+      MockDb.products.push(product);
+      return product;
+    }),
+
+    update: (id, body) => MockDb.respond(() => {
+      MockDb.currentAdmin();
+      const product = find(id);
+      validate({ name: body.name, price: body.price });
+      if (body.name !== undefined) product.name = body.name.trim();
+      if (body.price !== undefined) product.price = body.price;
+      return product;
+    }),
+
+    setStock: (id, stock) => MockDb.respond(() => {
+      MockDb.currentAdmin();
+      const product = find(id);
+      validate({ stock });
+      product.stock = stock;
+      return product;
+    }),
+
+    remove: (id) => MockDb.respond(() => {
+      MockDb.currentAdmin();
+      find(id);
+      if (MockDb.menus.all.some((m) => m.product_ids.includes(Number(id)))) {
+        throw new ApiError(409, "Product used in menus, please first remove those menus");
+      }
+      MockDb.products.splice(MockDb.products.findIndex((p) => p.id === Number(id)), 1);
+      return true;
+    }),
+  };
+})();
+
+const mockClosuresApi = (() => {
+  // Dans la simulation, l'id d'une fermeture est sa date sans tirets (2026-12-25 -> 20261225).
+  const toPublic = ([date, reason]) => ({ id: Number(date.replaceAll("-", "")), date, reason: reason ?? null });
+  const all = () => Object.entries(MockDb.closures).map(toPublic).sort((a, b) => a.date.localeCompare(b.date));
+
+  return {
+    list: ({ from_date } = {}) => MockDb.respond(() => {
+      MockDb.currentAdmin();
+      return all().filter((c) => !from_date || c.date >= from_date);
+    }),
+
+    create: (body) => MockDb.respond(() => {
+      MockDb.currentAdmin();
+      if (!/^\d{4}-\d{2}-\d{2}$/.test(body.date ?? "")) throw new ApiError(422, "date : date invalide");
+      if (body.date in MockDb.closures) throw new ApiError(409, "Day already closed");
+      MockDb.closures[body.date] = body.reason?.trim() || null;
+      return toPublic([body.date, MockDb.closures[body.date]]);
+    }),
+
+    remove: (id) => MockDb.respond(() => {
+      MockDb.currentAdmin();
+      const closure = all().find((c) => c.id === Number(id));
+      if (!closure) throw new ApiError(404, "Closure does not exist");
+      delete MockDb.closures[closure.date];
+      return true;
+    }),
+  };
+})();
 
 const mockMenusApi = (() => {
   /** Mêmes règles que le back (400 / 404 / 422). */
@@ -212,12 +288,12 @@ const mockPlanningApi = {
     const days = [];
     for (let d = parseDate(start_date); toIsoDate(d) <= end_date; d = addDays(d, 1)) {
       const date = toIsoDate(d);
-      const reason = MockDb.closures[date];
+      const closed = date in MockDb.closures;
       days.push({
         date,
-        is_closed: Boolean(reason),
-        closure_reason: reason ?? null,
-        menus: reason ? [] : MockDb.menus.all
+        is_closed: closed,
+        closure_reason: MockDb.closures[date] ?? null,
+        menus: closed ? [] : MockDb.menus.all
           .filter((m) => m.start_date <= date && date <= m.end_date)
           .map(MockDb.menuToPublic),
       });
@@ -304,7 +380,7 @@ const mockOrderApi = {
     const productReqs = body.products ?? [];
     if (!/^\d{4}-\d{2}-\d{2}$/.test(date ?? "")) throw new ApiError(422, "pickup_date : date invalide");
     if (date < toIsoDate(new Date())) throw new ApiError(400, "La date de retrait est passée.");
-    if (MockDb.closures[date]) throw new ApiError(400, `La Kfet est fermée ce jour-là (${MockDb.closures[date]}).`);
+    if (date in MockDb.closures) throw new ApiError(400, `La Kfet est fermée ce jour-là${MockDb.closures[date] ? ` (${MockDb.closures[date]})` : ""}.`);
     if (!menuReqs.length && !productReqs.length) throw new ApiError(400, "La commande est vide.");
     if ([...menuReqs, ...productReqs].some((l) => !Number.isInteger(l.quantity) || l.quantity < 1)) {
       throw new ApiError(422, "quantity : doit être ≥ 1");

@@ -13,6 +13,8 @@ const NAV_LINKS = [
 const ADMIN_LINKS = [
   { href: "admin-commandes.html", label: "Commandes" },
   { href: "admin-menus.html", label: "Menus" },
+  { href: "admin-produits.html", label: "Produits" },
+  { href: "admin-fermetures.html", label: "Fermetures" },
   { href: "admin-comptes.html", label: "Comptes" },
 ];
 
