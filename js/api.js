@@ -8,12 +8,16 @@ const API_BASE = location.port === "8000" ? "/api" : "http://localhost:8000/api"
 
 /* Données simulées dans le navigateur (js/mock.js) tant que les routes du back ne sont pas prêtes.
  * Passer un domaine à false pour utiliser le vrai back sur ce domaine :
- *   - catalog : produits, menus (public + admin), planning
- *   - auth    : inscription, connexion, profil, comptes (admin)
- *   - orders  : réservations (utilisateur + admin)
- * ⚠️ orders: true nécessite auth: true (la simulation reconnaît ses propres jetons « mock.<id> »). */
+ *   - catalog      : produits, menus et planning en lecture (pages publiques)
+ *   - catalogAdmin : page Admin > Menus (liste + création / modification / suppression)
+ *   - auth         : inscription, connexion, profil, comptes (admin)
+ *   - orders       : réservations (utilisateur + admin)
+ * ⚠️ orders: true et catalogAdmin: true nécessitent auth: true, et inversement
+ *    catalogAdmin: false nécessite auth: false : la simulation et le vrai back
+ *    ne reconnaissent chacun que leurs propres jetons. */
 const USE_MOCK = {
   catalog: true,
+  catalogAdmin: true,
   auth: true,
   orders: true,
 };

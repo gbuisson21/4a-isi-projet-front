@@ -1,5 +1,8 @@
 /* Catalogue : produits, menus (public + admin) et planning.
- * Chaque objet a la même forme en vrai et en simulé (js/mock.js) ; USE_MOCK.catalog choisit. */
+ * Chaque objet a la même forme en vrai et en simulé (js/mock.js).
+ * - Pages publiques : ProductsApi, MenusApi, PlanningApi    -> USE_MOCK.catalog
+ * - Page Admin > Menus : AdminProductsApi, AdminMenusApi    -> USE_MOCK.catalogAdmin
+ *   (la page admin lit et écrit à la même source, pour ne pas mélanger vraies et fausses données). */
 
 const realProductsApi = {
   /** GET /api/products -> Product[] (le back pagine : on demande une grande page) */
@@ -29,3 +32,6 @@ const realPlanningApi = {
 const ProductsApi = USE_MOCK.catalog ? mockProductsApi : realProductsApi;
 const MenusApi = USE_MOCK.catalog ? mockMenusApi : realMenusApi;
 const PlanningApi = USE_MOCK.catalog ? mockPlanningApi : realPlanningApi;
+
+const AdminProductsApi = USE_MOCK.catalogAdmin ? mockProductsApi : realProductsApi;
+const AdminMenusApi = USE_MOCK.catalogAdmin ? mockMenusApi : realMenusApi;
