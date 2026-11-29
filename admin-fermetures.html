@@ -1,0 +1,44 @@
+<!doctype html>
+<html lang="fr">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>Jours de fermeture — Kfet Polytech Dijon</title>
+  <link rel="stylesheet" href="css/style.css">
+  <!-- Scripts communs (ordre important), puis le script de la page -->
+  <script src="js/api.js" defer></script>
+  <script src="js/utils.js" defer></script>
+  <script src="js/mock.js" defer></script>
+  <script src="js/auth.js" defer></script>
+  <script src="js/catalog-api.js" defer></script>
+  <script src="js/orders-api.js" defer></script>
+  <script src="js/cart.js" defer></script>
+  <script src="js/layout.js" defer></script>
+  <script src="js/admin-fermetures.js" defer></script>
+</head>
+<body>
+  <header class="header" id="site-header"></header>
+
+  <main>
+    <nav class="subnav" data-subnav="admin"></nav>
+
+    <h1>Jours de fermeture</h1>
+    <p class="subtitle">Déclarez les jours où la Kfet est fermée (jour férié, formation…). Aucune réservation n'est possible ces jours-là et le planning les affiche comme fermés.</p>
+
+    <form class="toolbar" id="closure-form" novalidate>
+      <label class="toolbar__field">Le <input class="input input--date" name="date" type="date" required aria-label="Jour de fermeture"></label>
+      <input class="input" name="reason" type="text" maxlength="100" placeholder="Motif (facultatif) : Noël, formation du personnel…" aria-label="Motif de la fermeture">
+      <button class="btn btn--primary" type="submit" id="add-btn">+ Ajouter la fermeture</button>
+    </form>
+
+    <p class="flash" id="flash" role="status" hidden></p>
+
+    <div class="toolbar">
+      <span class="toolbar__title" id="count">Fermetures</span>
+      <label><input type="checkbox" id="show-past"> Afficher les fermetures passées</label>
+    </div>
+
+    <section class="admin-list" id="closures" aria-live="polite"></section>
+  </main>
+</body>
+</html>
