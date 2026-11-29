@@ -12,14 +12,14 @@ const API_BASE = location.port === "8000" ? "/api" : "http://localhost:8000/api"
  *   - catalogAdmin : page Admin > Menus (liste + création / modification / suppression)
  *   - auth         : inscription, connexion, profil, comptes (admin)
  *   - orders       : réservations (utilisateur + admin)
- * ⚠️ orders: true et catalogAdmin: true nécessitent auth: true, et inversement
- *    catalogAdmin: false nécessite auth: false : la simulation et le vrai back
- *    ne reconnaissent chacun que leurs propres jetons. */
+ * ⚠️ catalogAdmin doit avoir la même valeur que auth : la simulation et le vrai back
+ *    ne reconnaissent chacun que leurs propres jetons.
+ *    orders: true avec auth: false -> réservations affichées comme « indisponibles » (cf. orders-api.js). */
 const USE_MOCK = {
-  catalog: true,
-  catalogAdmin: true,
-  auth: true,
-  orders: true,
+  catalog: false,
+  catalogAdmin: false,
+  auth: false,
+  orders: true, // pas encore de routes côté back : voir orders-api.js (réservations indisponibles avec auth: false)
 };
 
 /** true si au moins un domaine est simulé (pour le bandeau « Mode démo »). */

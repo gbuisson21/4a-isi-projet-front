@@ -14,27 +14,32 @@ Le choix se fait par domaine dans `js/api.js` :
 
 ```js
 const USE_MOCK = {
-  catalog: true,      // produits, menus et planning en lecture (pages publiques)
-  catalogAdmin: true, // page Admin › Menus
-  auth: true,         // inscription, connexion, profil, comptes (admin)
-  orders: true,       // réservations (utilisateur + admin)
+  catalog: false,      // produits, menus et planning en lecture (pages publiques)
+  catalogAdmin: false, // page Admin › Menus
+  auth: false,         // inscription, connexion, profil, comptes (admin)
+  orders: true,        // réservations (utilisateur + admin) : pas encore de routes côté back
 };
 ```
 
-Passer un domaine à `false` dès que ses routes sont prêtes côté back. **`orders` et `catalogAdmin` doivent avoir la même valeur que `auth`** : la simulation et le vrai back ne reconnaissent chacun que leurs propres jetons.
+Passer un domaine à `false` dès que ses routes sont prêtes côté back. **`catalogAdmin` doit avoir la même valeur que `auth`** : la simulation et le vrai back ne reconnaissent chacun que leurs propres jetons.
+
+Avec `orders: true` et `auth: false`, les réservations ne sont pas simulées : les pages concernées (Réservations, Admin › Commandes, bouton « Réserver ») affichent « réservations pas encore disponibles », sans déconnecter l'utilisateur. Pour une démo complète en simulé, remettre `catalog`, `catalogAdmin`, `auth` et `orders` à `true`.
 
 ⚠️ Avec `catalog: false` et `orders: true`, le panier contient de vrais produits mais la réservation simulée les cherche dans les données de démo : une commande peut échouer (404) ou viser un autre produit. Pour tester les réservations, garder `catalog` et `orders` sur la même valeur.
 
 Quand tout est à `false`, `js/mock.js` peut être supprimé, avec sa balise `<script>` dans chaque page.
 
-Comptes de démo : `admin` / `admin1234`, `alice` / `alice1234`, `bob` / `bob12345`, `chloe` / `chloe1234` (bloqué), `dylan` / `dylan1234`.
+Comptes de démo :
+
+- **simulation** (`auth: true`) : `admin` / `admin1234`, `alice` / `alice1234`, `bob` / `bob12345`, `chloe` / `chloe1234` (bloqué), `dylan` / `dylan1234` ;
+- **vrai back** (`auth: false`, comptes de `4a-isi-projet-db/data.sql`) : `admin` / `admin1234`, `alice` / `alice1234`, `bob` / `bob1234`, `chloe` / `chloe1234` (bloqué).
 
 ## Ce que le front attend du back, en plus d'`API.md`
 
 | Besoin | Utilisé par | État |
 |---|---|---|
-| `GET /api/admin/users` → `User[]` | Admin › Comptes | ❌ absent d'`API.md` |
-| `GET /api/menus` avec `date` **optionnel** | Page Menus (filtre « Tous »), Admin › Menus | ✅ corrigé (branche back `feat/menus-date-optional`) |
+| `GET /api/admin/users` → `User[]` | Admin › Comptes | ✅ ajouté au back et à `API.md` |
+| `GET /api/menus` avec `date` **optionnel** | Page Menus (filtre « Tous »), Admin › Menus | ✅ fait |
 | Champ `validation_token` dans `Reservation` | QR code de retrait (`js/qrcode.js`) | ❌ absent : un faux QR est généré à partir du numéro de commande en attendant |
 
 ## Organisation du code
