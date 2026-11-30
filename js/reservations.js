@@ -1,6 +1,7 @@
-/* Page Mes réservations : GET / DELETE /api/user/reservations.
+/* Page Mes réservations : GET / DELETE /api/user/orders.
  *   - « À récupérer » : réservations en attente dont la date n'est pas passée,
  *     de la plus proche à la plus lointaine, avec QR code et annulation ;
+ *     le QR contient le jeton signé du back (GET /api/user/orders/{id}/token) ;
  *   - « Historique » : retirées, non retirées et dates dépassées, les plus récentes d'abord.
  * L'onglet Historique s'ouvre directement avec reservations.html#historique. */
 
@@ -10,6 +11,7 @@ if (requireRole("user")) {
     history: { tab: document.getElementById("tab-history"), panel: document.getElementById("panel-history"), label: "Historique" },
   };
   let reservations = [];
+  let tokens = new Map(); // id de commande -> jeton du QR (absent si le back a refusé)
 
   const today = () => toIsoDate(new Date());
   const isUpcoming = (r) => r.status === "pending" && r.pickup_date >= today();
@@ -44,12 +46,16 @@ if (requireRole("user")) {
   }
 
   function renderUpcoming(r, index) {
+    const token = tokens.get(r.id);
+    const qr = token
+      ? `<button class="reservation__qr" type="button" data-qr="${r.id}" aria-label="Agrandir le QR code de la réservation n°${r.id}">
+          ${qrCodeSvg(token, `QR code de la réservation n°${r.id}`)}
+          <span class="reservation__qr-hint">Agrandir</span>
+        </button>`
+      : `<div class="reservation__qr reservation__qr--missing">QR code indisponible</div>`;
     return `
       <article class="reservation ${index === 0 ? "reservation--next" : ""}">
-        <button class="reservation__qr" type="button" data-qr="${r.id}" aria-label="Agrandir le QR code de la réservation n°${r.id}">
-          ${qrCodeSvg(reservationQrPayload(r), `QR code de la réservation n°${r.id}`)}
-          <span class="reservation__qr-hint">Agrandir</span>
-        </button>
+        ${qr}
         <div class="reservation__info">
           <div class="reservation__head">
             <span class="reservation__date">${formatDate(parseDate(r.pickup_date))}</span>
@@ -105,6 +111,7 @@ if (requireRole("user")) {
     showLoading(panels.upcoming.panel);
     try {
       reservations = await OrderApi.list();
+      tokens = await loadTokens(reservations.filter(isUpcoming));
       render();
     } catch (error) {
       if (error.status === 403) Session.clear(); // compte bloqué (401 géré par api.js)
@@ -112,20 +119,40 @@ if (requireRole("user")) {
     }
   }
 
+  /** Jetons des QR codes à afficher (un appel par commande à retirer, en parallèle). */
+  async function loadTokens(orders) {
+    const entries = await Promise.all(orders.map((r) =>
+      OrderApi.token(r.id).then((token) => [r.id, token], () => null)));
+    return new Map(entries.filter(Boolean));
+  }
+
   /* ---------- QR code en grand ---------- */
 
   const qrDialog = document.getElementById("qr-dialog");
 
   function openQr(reservation) {
+    const token = tokens.get(reservation.id);
     document.getElementById("qr-dialog-code").innerHTML =
-      qrCodeSvg(reservationQrPayload(reservation), `QR code de la réservation n°${reservation.id}`);
+      qrCodeSvg(token, `QR code de la réservation n°${reservation.id}`);
+    document.getElementById("qr-dialog-token").value = token;
+    qrDialog.querySelector("[data-copy-token]").textContent = "Copier";
     document.getElementById("qr-dialog-info").textContent =
       `Réservation n°${reservation.id} · ${formatDate(parseDate(reservation.pickup_date))} · ${formatPrice(reservation.total_price)}`;
     qrDialog.showModal();
   }
 
-  qrDialog.addEventListener("click", (event) => {
+  qrDialog.addEventListener("click", async (event) => {
     if (event.target.closest("[data-close]") || event.target === qrDialog) qrDialog.close();
+    const copyBtn = event.target.closest("[data-copy-token]");
+    if (copyBtn) {
+      const field = document.getElementById("qr-dialog-token");
+      try {
+        await navigator.clipboard.writeText(field.value);
+        copyBtn.textContent = "Copié ✓"; // le bandeau flash serait caché sous la fenêtre
+      } catch {
+        field.select(); // copie manuelle (Ctrl+C) si le presse-papiers est refusé
+      }
+    }
   });
 
   /* ---------- Actions ---------- */
