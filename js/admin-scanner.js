@@ -1,8 +1,10 @@
 /* Scanner de QR code de la page Admin > Commandes (fenêtre #scan-dialog).
  *
- * Pour l'instant : aperçu de la caméra + bouton « Simuler un scan ».
- * Pour le vrai décodage, brancher une bibliothèque (ex. jsQR / html5-qrcode) qui lit
- * les images de #scan-video, et appeler onQrDecoded(texte) quand un code est reconnu.
+ * Décodage : bibliothèque jsQR (js/vendor/jsQR.js, licence Apache-2.0), fonction globale `jsQR`.
+ *  - caméra en direct : on copie régulièrement l'image de #scan-video dans un canvas et on
+ *    la passe à jsQR (le navigateur n'autorise la caméra qu'en HTTPS ou sur localhost) ;
+ *  - repli « Photo du QR » : une photo prise ou choisie sur l'appareil, décodée de la même façon.
+ * Bouton « Simuler un scan » : seulement en mode démo (USE_MOCK.orders).
  *
  * Le QR contient le jeton du back : on lit le numéro de commande dedans pour afficher la commande,
  * puis « Valider » renvoie le jeton à POST /api/admin/orders/check (qui vérifie la signature).
@@ -21,13 +23,45 @@ function initScanner({ onValidate }) {
   const scanResultEl = document.getElementById("scan-result");
   const scanActionsEl = document.getElementById("scan-result-actions");
   let cameraStream = null;
+  let scanTimer = null;
+  const canvas = document.createElement("canvas");
+  const canvasCtx = canvas.getContext("2d", { willReadFrequently: true });
+  const SCAN_INTERVAL_MS = 150;
+  const MAX_SCAN_WIDTH = 640; // on réduit les grandes images : plus rapide, et suffisant pour un QR
+
+  /** Cherche un QR code dans une image (vidéo, photo…) ; renvoie son texte ou null. */
+  function decodeImage(source, width, height) {
+    const scale = Math.min(1, MAX_SCAN_WIDTH / width);
+    canvas.width = Math.round(width * scale);
+    canvas.height = Math.round(height * scale);
+    canvasCtx.drawImage(source, 0, 0, canvas.width, canvas.height);
+    const { data } = canvasCtx.getImageData(0, 0, canvas.width, canvas.height);
+    return jsQR(data, canvas.width, canvas.height, { inversionAttempts: "dontInvert" })?.data || null;
+  }
+
+  /** Boucle de lecture de la caméra : s'arrête dès qu'un code est trouvé. */
+  function scanLoop() {
+    scanTimer = setTimeout(() => {
+      if (!cameraStream) return;
+      if (scanVideo.readyState >= scanVideo.HAVE_CURRENT_DATA && scanVideo.videoWidth) {
+        const text = decodeImage(scanVideo, scanVideo.videoWidth, scanVideo.videoHeight);
+        if (text) {
+          onQrDecoded(text);
+          return;
+        }
+      }
+      scanLoop();
+    }, SCAN_INTERVAL_MS);
+  }
   let scannedCode = null; // contenu du dernier QR lu, renvoyé tel quel au back pour valider
 
   async function startCamera() {
     scanPlaceholder.hidden = false;
     scanPlaceholderText.textContent = "Activation de la caméra…";
     if (!navigator.mediaDevices?.getUserMedia) {
-      scanPlaceholderText.textContent = "Caméra indisponible sur cet appareil ou ce navigateur.";
+      scanPlaceholderText.textContent = window.isSecureContext
+        ? "Caméra indisponible sur cet appareil ou ce navigateur. Utilisez « Photo du QR »."
+        : "Caméra en direct disponible seulement en HTTPS ou sur localhost. Utilisez « Photo du QR ».";
       return;
     }
     try {
@@ -36,6 +70,7 @@ function initScanner({ onValidate }) {
       scanVideo.srcObject = cameraStream;
       await scanVideo.play();
       scanPlaceholder.hidden = true;
+      scanLoop();
     } catch (error) {
       scanPlaceholderText.textContent = error.name === "NotAllowedError"
         ? "Accès à la caméra refusé. Autorisez-le dans le navigateur, ou saisissez le numéro."
@@ -44,6 +79,7 @@ function initScanner({ onValidate }) {
   }
 
   function stopCamera() {
+    clearTimeout(scanTimer);
     cameraStream?.getTracks().forEach((track) => track.stop());
     cameraStream = null;
     scanVideo.srcObject = null;
@@ -170,6 +206,28 @@ function initScanner({ onValidate }) {
     const pool = pendingToday.length ? pendingToday : pending.length ? pending : all;
     const order = pool[Math.floor(Math.random() * pool.length)];
     onQrDecoded(`KFET-RES-${order?.id ?? 0}`);
+  });
+
+  // Repli : décoder une photo du QR code (prise avec l'appareil ou choisie dans la galerie)
+  const photoInput = document.getElementById("scan-photo");
+  photoInput.addEventListener("change", async () => {
+    const file = photoInput.files[0];
+    photoInput.value = ""; // pour pouvoir reprendre la même photo
+    if (!file) return;
+    let text = null;
+    try {
+      const bitmap = await createImageBitmap(file);
+      text = decodeImage(bitmap, bitmap.width, bitmap.height);
+      bitmap.close();
+    } catch { /* image illisible */ }
+    if (text) {
+      onQrDecoded(text);
+    } else {
+      stopCamera();
+      stepCamera.hidden = true;
+      stepResult.hidden = false;
+      renderScanError("Aucun QR code trouvé sur cette photo. Cadrez le code de plus près, bien net.");
+    }
   });
 
   document.getElementById("open-scanner").addEventListener("click", openScanner);

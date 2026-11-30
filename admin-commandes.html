@@ -15,6 +15,7 @@
   <script src="js/cart.js" defer></script>
   <script src="js/layout.js" defer></script>
   <script src="js/qrcode.js" defer></script>
+  <script src="js/vendor/jsQR.js" defer></script>
   <script src="js/admin-scanner.js" defer></script>
   <script src="js/admin-commandes.js" defer></script>
 </head>
@@ -88,6 +89,10 @@
       <p class="scanner__hint">Placez le QR code du client dans le cadre.</p>
       <div class="dialog__foot">
         <button class="btn" type="button" data-close>Annuler</button>
+        <label class="btn">
+          Photo du QR
+          <input class="visually-hidden" id="scan-photo" type="file" accept="image/*" capture="environment">
+        </label>
         <button class="btn btn--primary" type="button" id="simulate-scan">Simuler un scan</button>
       </div>
     </div>
