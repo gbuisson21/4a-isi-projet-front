@@ -1,8 +1,10 @@
 /* Page Admin > Commandes :
- *   GET    /api/admin/reservations?pickup_date=…&user_id=…   liste filtrée côté serveur
+ *   GET    /api/admin/orders?pickup_date=…&user_id=…   liste filtrée
  *          (?user_id= dans l'URL de la page : commandes d'un client, depuis Admin > Comptes)
- *   POST   /api/admin/reservations/{id}/check      { status: "completed" | "no_show" }
- *   DELETE /api/admin/reservations/{id}
+ *   POST   /api/admin/orders/check   { status: "completed", order: { token } }
+ *          -> le back valide avec le jeton du QR code du client, pas avec le numéro :
+ *             le retrait se valide donc par scan ou en collant le code, plus depuis la liste.
+ *   DELETE /api/admin/orders/{id}
  */
 
 if (requireRole("admin")) {
@@ -30,7 +32,7 @@ if (requireRole("admin")) {
     statsEl.innerHTML =
       stat(count("pending"), "À retirer") +
       stat(count("completed"), "Retirées") +
-      stat(count("no_show"), "Non retirées") +
+      stat(count("no_show") + count("cancelled"), "Non retirées / annulées") +
       stat(formatPrice(sum("completed")), `Encaissé · ${formatPrice(sum("pending"))} attendus`);
   }
 
@@ -39,11 +41,6 @@ if (requireRole("admin")) {
     const lines = [...order.menus, ...order.products]
       .map((l) => `<li><strong>${l.quantity} ×</strong> ${escapeHtml(l.name)}</li>`)
       .join("");
-    const actions = order.status === "pending"
-      ? `<button class="btn btn--primary" type="button" data-check="completed" data-id="${order.id}">✓ Récupérée</button>
-         <button class="btn" type="button" data-check="no_show" data-id="${order.id}">Non venue</button>`
-      : "";
-
     return `
       <article class="card admin-row order-row order-row--${order.status}" id="order-${order.id}">
         <div class="order-row__id">N°${order.id}</div>
@@ -57,7 +54,6 @@ if (requireRole("admin")) {
         </div>
         <span class="price admin-row__price">${formatPrice(order.total_price)}</span>
         <div class="admin-row__actions">
-          ${actions}
           <button class="btn btn--danger" type="button" data-delete="${order.id}" aria-label="Supprimer la commande n°${order.id}">Suppr.</button>
         </div>
       </article>`;
@@ -121,8 +117,9 @@ if (requireRole("admin")) {
 
   /* ---------- Actions ---------- */
 
-  async function checkOrder(id, status) {
-    const updated = await OrderApi.check(id, status);
+  /** Valide une commande avec le code de son QR (jeton) et met la liste à jour. */
+  async function checkOrder(code, status) {
+    const updated = await OrderApi.check(code, status);
     const index = orders.findIndex((o) => o.id === updated.id);
     if (index >= 0) orders[index] = updated;
     renderStats();
@@ -131,26 +128,7 @@ if (requireRole("admin")) {
   }
 
   listEl.addEventListener("click", async (event) => {
-    const checkBtn = event.target.closest("[data-check]");
     const deleteBtn = event.target.closest("[data-delete]");
-
-    if (checkBtn) {
-      const order = orders.find((o) => o.id === Number(checkBtn.dataset.id));
-      const noShow = checkBtn.dataset.check === "no_show";
-      if (noShow && !confirm(`Marquer la commande n°${order.id} de ${order.user.username} comme non retirée ?`)) return;
-      checkBtn.disabled = true;
-      try {
-        await checkOrder(order.id, checkBtn.dataset.check);
-        flash(noShow
-          ? `Commande n°${order.id} marquée non retirée.`
-          : `Commande n°${order.id} validée : ${formatPrice(order.total_price)} à encaisser auprès de ${order.user.username}.`);
-      } catch (error) {
-        flash(error.message, true);
-        checkBtn.disabled = false;
-      }
-      return;
-    }
-
     if (deleteBtn) {
       const order = orders.find((o) => o.id === Number(deleteBtn.dataset.delete));
       if (!confirm(`Supprimer définitivement la commande n°${order.id} de ${order.user.username} ?`)) return;
@@ -168,9 +146,9 @@ if (requireRole("admin")) {
     }
   });
 
-  /** Valide le retrait d'une commande (saisie ou scan) et met la liste à jour. */
-  async function validatePickup(id) {
-    const order = await checkOrder(id, "completed");
+  /** Valide le retrait d'une commande à partir du code de son QR (saisie ou scan). */
+  async function validatePickup(code) {
+    const order = await checkOrder(code, "completed");
     // Commande d'un autre jour que celui affiché : on recharge
     if (!orders.some((o) => o.id === order.id)) loadOrders();
     return order;
@@ -179,15 +157,15 @@ if (requireRole("admin")) {
   /* Validation rapide par saisie */
   quickForm.addEventListener("submit", async (event) => {
     event.preventDefault();
-    const id = parseOrderCode(quickInput.value);
-    if (!id) {
-      flash("Saisissez un numéro de commande ou le code du QR.", true);
+    const code = quickInput.value.trim();
+    if (!orderIdFromCode(code)) {
+      flash("Collez le code de retrait du client (affiché sous son QR code).", true);
       return;
     }
     const submit = quickForm.querySelector("[type=submit]");
     submit.disabled = true;
     try {
-      const order = await validatePickup(id);
+      const order = await validatePickup(code);
       flash(`Commande n°${order.id} validée : ${formatPrice(order.total_price)} à encaisser auprès de ${order.user.username}.`);
       quickInput.value = "";
     } catch (error) {

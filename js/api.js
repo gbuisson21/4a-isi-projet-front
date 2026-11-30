@@ -19,7 +19,7 @@ const USE_MOCK = {
   catalog: false,
   catalogAdmin: false,
   auth: false,
-  orders: true, // pas encore de routes côté back : voir orders-api.js (réservations indisponibles avec auth: false)
+  orders: false,
 };
 
 /** true si au moins un domaine est simulé (pour le bandeau « Mode démo »). */

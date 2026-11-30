@@ -4,21 +4,39 @@
  * 3 coins, lignes de synchronisation) mais qui ne se scanne pas. Le motif dépend du
  * contenu, donc chaque réservation a toujours le même dessin.
  *
- * Pour passer à un vrai QR code plus tard : garder la signature qrCodeSvg(text)
- * et générer le SVG avec une bibliothèque (ex. qrcode-generator), à partir d'un
- * jeton de validation fourni par le back (ex. reservation.validation_token).
+ * Le contenu du QR est le jeton signé fourni par le back (OrderApi.token(id) ->
+ * GET /api/user/orders/{id}/token). Au comptoir, l'admin le renvoie tel quel à
+ * POST /api/admin/orders/check, qui vérifie la signature.
+ *
+ * Pour passer à un vrai QR code : garder la signature qrCodeSvg(text) et générer
+ * le SVG avec une bibliothèque (ex. qrcode-generator).
  */
 
 const QR_SIZE = 25; // modules par côté (taille d'un QR « version 2 »)
 
-/** Contenu encodé dans le QR d'une réservation. À remplacer par le jeton du back. */
-function reservationQrPayload(reservation) {
-  return reservation.validation_token ?? `KFET-RES-${reservation.id}-${reservation.pickup_date}`;
+/** Le texte ressemble-t-il à un jeton JWT (« xxx.yyy.zzz ») ? */
+function isJwt(text) {
+  return /^[\w-]+\.[\w-]+\.[\w-]+$/.test(String(text).trim());
 }
 
-/** Inverse de reservationQrPayload : « 12 », « n°12 » ou « KFET-RES-12-2026-11-24 » -> 12 (ou null). */
-function parseOrderCode(text) {
-  const match = String(text).trim().match(/^(?:KFET-RES-|n°\s*)?(\d+)/i);
+/**
+ * Numéro de commande contenu dans un code scanné ou saisi (ou null) :
+ *  - jeton du back : on lit le champ `sub` du JWT (simple lecture pour afficher la commande,
+ *    la signature n'est vérifiée que par le back au moment de valider) ;
+ *  - jeton simulé « KFET-RES-12 », « n°12 » ou « 12 ».
+ */
+function orderIdFromCode(text) {
+  const code = String(text).trim();
+  if (isJwt(code)) {
+    try {
+      const payload = code.split(".")[1].replace(/-/g, "+").replace(/_/g, "/");
+      const id = Number(JSON.parse(atob(payload)).sub);
+      return Number.isInteger(id) && id > 0 ? id : null;
+    } catch {
+      return null;
+    }
+  }
+  const match = code.match(/^(?:KFET-RES-|n°\s*)?(\d+)$/i);
   return match ? Number(match[1]) : null;
 }
 

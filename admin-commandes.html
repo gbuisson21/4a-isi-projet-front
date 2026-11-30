@@ -30,7 +30,7 @@
     <!-- Validation rapide : n° de commande ou contenu du QR code -->
     <form class="quick-check" id="quick-check" novalidate>
       <label class="quick-check__label" for="quick-input">Valider un retrait</label>
-      <input class="input" id="quick-input" type="text" autocomplete="off" placeholder="N° de commande ou code du QR (KFET-RES-…)">
+      <input class="input" id="quick-input" type="text" autocomplete="off" placeholder="Code de retrait du client (sous son QR code)">
       <button class="btn btn--primary" type="submit">Valider</button>
       <button class="btn quick-check__scan" type="button" id="open-scanner">
         <svg viewBox="0 0 24 24" width="20" height="20" aria-hidden="true" fill="none" stroke="currentColor" stroke-width="2"><path d="M3 8V5a2 2 0 0 1 2-2h3M16 3h3a2 2 0 0 1 2 2v3M21 16v3a2 2 0 0 1-2 2h-3M8 21H5a2 2 0 0 1-2-2v-3"/><path d="M7 12h10"/></svg>
@@ -60,6 +60,7 @@
           <option value="pending" selected>À retirer</option>
           <option value="completed">Retirées</option>
           <option value="no_show">Non retirées</option>
+          <option value="cancelled">Annulées</option>
         </select>
       </label>
     </div>

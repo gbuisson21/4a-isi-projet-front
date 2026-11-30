@@ -435,6 +435,15 @@ const mockOrderApi = {
     return null;
   }),
 
+  /** Jeton simulé : en vrai c'est un JWT signé par le back. */
+  token: (id) => MockDb.respond(() => {
+    const user = MockDb.currentUser();
+    const reservation = MockDb.reservations.all.find((r) => r.id === Number(id));
+    if (!reservation) throw new ApiError(404, "Réservation introuvable.");
+    if (reservation.user.id !== user.id) throw new ApiError(403, "Cette réservation ne vous appartient pas.");
+    return `KFET-RES-${reservation.id}`;
+  }),
+
   adminList: ({ pickup_date, status, user_id } = {}) => MockDb.respond(() => {
     MockDb.currentAdmin();
     return MockDb.reservations.all
@@ -444,11 +453,12 @@ const mockOrderApi = {
       .sort((a, b) => a.pickup_date.localeCompare(b.pickup_date) || a.id - b.id);
   }),
 
-  check: (id, status) => MockDb.respond(() => {
+  /** Même contrat que POST /api/admin/orders/check : on valide avec le jeton du QR, pas l'id. */
+  check: (token, status) => MockDb.respond(() => {
     MockDb.currentAdmin();
-    if (status !== "completed" && status !== "no_show") throw new ApiError(422, "status : completed ou no_show");
-    const reservation = MockDb.reservations.all.find((r) => r.id === Number(id));
-    if (!reservation) throw new ApiError(404, "Commande introuvable.");
+    if (status !== "completed" && status !== "cancelled") throw new ApiError(422, "status : completed ou cancelled");
+    const reservation = MockDb.reservations.all.find((r) => `KFET-RES-${r.id}` === String(token).trim());
+    if (!reservation) throw new ApiError(400, "QR code invalide ou expiré.");
     if (reservation.status !== "pending") throw new ApiError(400, `La commande n°${reservation.id} a déjà été traitée.`);
     reservation.status = status;
     MockDb.reservations.save();

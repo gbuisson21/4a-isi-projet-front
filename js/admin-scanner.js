@@ -4,7 +4,10 @@
  * Pour le vrai décodage, brancher une bibliothèque (ex. jsQR / html5-qrcode) qui lit
  * les images de #scan-video, et appeler onQrDecoded(texte) quand un code est reconnu.
  *
- * initScanner({ onValidate }) : onValidate(id) valide le retrait et renvoie la commande à jour.
+ * Le QR contient le jeton du back : on lit le numéro de commande dedans pour afficher la commande,
+ * puis « Valider » renvoie le jeton à POST /api/admin/orders/check (qui vérifie la signature).
+ *
+ * initScanner({ onValidate }) : onValidate(code) valide le retrait et renvoie la commande à jour.
  */
 
 function initScanner({ onValidate }) {
@@ -18,6 +21,7 @@ function initScanner({ onValidate }) {
   const scanResultEl = document.getElementById("scan-result");
   const scanActionsEl = document.getElementById("scan-result-actions");
   let cameraStream = null;
+  let scannedCode = null; // contenu du dernier QR lu, renvoyé tel quel au back pour valider
 
   async function startCamera() {
     scanPlaceholder.hidden = false;
@@ -66,7 +70,8 @@ function initScanner({ onValidate }) {
     scanResultEl.innerHTML = `<p class="state">Recherche de la commande…</p>`;
     scanActionsEl.innerHTML = "";
 
-    const id = parseOrderCode(text);
+    scannedCode = String(text).trim();
+    const id = orderIdFromCode(scannedCode);
     let order = null;
     if (id) {
       try {
@@ -144,7 +149,7 @@ function initScanner({ onValidate }) {
     if (validateBtn) {
       validateBtn.disabled = true;
       try {
-        const updated = await onValidate(Number(validateBtn.dataset.validate));
+        const updated = await onValidate(scannedCode);
         renderScanResult(updated, true);
         flash(`Commande n°${updated.id} validée : ${formatPrice(updated.total_price)} à encaisser auprès de ${updated.user.username}.`);
       } catch (error) {
@@ -154,14 +159,17 @@ function initScanner({ onValidate }) {
   });
   scanDialog.addEventListener("close", stopCamera);
 
-  // Démo : « scanne » le QR d'une commande à retirer (ou de n'importe quelle commande s'il n'y en a plus)
-  document.getElementById("simulate-scan").addEventListener("click", async () => {
+  // Démo : « scanne » le QR d'une commande à retirer (ou de n'importe quelle commande s'il n'y en a plus).
+  // Seulement en simulation : avec le vrai back, seul le client peut obtenir le jeton de sa commande.
+  const simulateBtn = document.getElementById("simulate-scan");
+  simulateBtn.hidden = !USE_MOCK.orders;
+  simulateBtn.addEventListener("click", async () => {
     const all = await OrderApi.adminList().catch(() => []);
     const pending = all.filter((o) => o.status === "pending");
     const pendingToday = pending.filter((o) => o.pickup_date === toIsoDate(new Date()));
     const pool = pendingToday.length ? pendingToday : pending.length ? pending : all;
     const order = pool[Math.floor(Math.random() * pool.length)];
-    onQrDecoded(order ? reservationQrPayload(order) : "KFET-RES-0");
+    onQrDecoded(`KFET-RES-${order?.id ?? 0}`);
   });
 
   document.getElementById("open-scanner").addEventListener("click", openScanner);

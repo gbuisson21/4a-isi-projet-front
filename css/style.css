@@ -804,6 +804,11 @@ button.reservation__qr:hover { transform: translate(-2px, -2px); box-shadow: 2px
 .qr-dialog { align-items: center; text-align: center; }
 .qr-dialog__code { width: min(300px, 100%); padding: 0.5rem; border: var(--rule); background: var(--white); }
 .qr-dialog__info { margin: 0; font-weight: 700; }
+.qr-dialog__token { width: 100%; text-align: left; }
+.qr-dialog__token-label { display: block; margin-bottom: 0.25rem; font-size: 0.8rem; font-weight: 700; }
+.qr-dialog__token-row { display: flex; gap: 0.5rem; }
+.qr-dialog__token-row .input { flex: 1; min-width: 0; font-family: monospace; font-size: 0.8rem; }
+.reservation__qr--missing { display: grid; place-items: center; padding: 0.5rem; font-size: 0.75rem; text-align: center; color: var(--marine-mid); border: 2px dashed var(--marine-line); }
 .qr-dialog__demo { margin: 0; padding: 0.4rem 0.75rem; border: 2px dashed var(--marine-line); font-size: 0.8rem; color: var(--marine-mid); }
 
 /* ---------- Admin : commandes ---------- */

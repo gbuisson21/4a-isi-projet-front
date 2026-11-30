@@ -46,7 +46,14 @@
       <div class="qr-dialog__code" id="qr-dialog-code"></div>
       <p class="qr-dialog__info" id="qr-dialog-info"></p>
       <p class="auth-card__hint">À présenter au comptoir de la Kfet lors du retrait.</p>
-      <p class="qr-dialog__demo">QR code fictif : la validation par scan arrivera plus tard.</p>
+      <div class="qr-dialog__token">
+        <label class="qr-dialog__token-label" for="qr-dialog-token">Code de retrait</label>
+        <div class="qr-dialog__token-row">
+          <input class="input" id="qr-dialog-token" type="text" readonly>
+          <button class="btn" type="button" data-copy-token>Copier</button>
+        </div>
+      </div>
+      <p class="qr-dialog__demo">Dessin de QR fictif (pas encore scannable) : au comptoir, le code ci-dessus peut être collé dans Admin › Commandes.</p>
     </div>
   </dialog>
 </body>
