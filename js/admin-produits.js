@@ -1,5 +1,5 @@
 /* Page Admin > Produits : liste + création (POST), modification (PUT), stock (PUT …/stock)
- * et suppression (DELETE) sur /api/admin/products. Les appels passent par AdminProductsApi
+ * et suppression (DELETE) sur /api/admin/products. Les appels passent par ProductsApi
  * (js/catalog-api.js). */
 
 const LOW_STOCK = 5; // en dessous (ou égal), le stock est signalé comme faible
@@ -88,7 +88,7 @@ function render() {
 async function loadProducts() {
   showLoading(listEl);
   try {
-    products = await AdminProductsApi.list();
+    products = await ProductsApi.list();
     render();
   } catch (error) {
     statsEl.innerHTML = "";
@@ -152,16 +152,16 @@ form.addEventListener("submit", async (event) => {
   submitBtn.disabled = true;
   try {
     if (editing === null) {
-      const created = await AdminProductsApi.create(body);
+      const created = await ProductsApi.create(body);
       flash(`Produit « ${created.name} » créé.`);
     } else {
       // Le nom/prix et le stock sont deux routes différentes côté back
       let updated = editing;
       if (body.name !== editing.name || body.price !== editing.price) {
-        updated = await AdminProductsApi.update(editing.id, { name: body.name, price: body.price });
+        updated = await ProductsApi.update(editing.id, { name: body.name, price: body.price });
       }
       if (body.stock !== editing.stock) {
-        updated = await AdminProductsApi.setStock(editing.id, body.stock);
+        updated = await ProductsApi.setStock(editing.id, body.stock);
       }
       flash(`Produit « ${updated.name} » modifié.`);
     }
@@ -200,7 +200,7 @@ listEl.addEventListener("submit", async (event) => {
   const button = stockForm.querySelector("button");
   button.disabled = true;
   try {
-    const updated = await AdminProductsApi.setStock(product.id, stock);
+    const updated = await ProductsApi.setStock(product.id, stock);
     replaceProduct(updated);
     flash(stock === 0
       ? `« ${updated.name} » est maintenant épuisé (indisponible à la réservation).`
@@ -225,7 +225,7 @@ listEl.addEventListener("click", async (event) => {
     if (!confirm(`Supprimer le produit « ${product.name} » ? Il ne sera plus proposé à la carte.`)) return;
     deleteBtn.disabled = true;
     try {
-      await AdminProductsApi.remove(product.id);
+      await ProductsApi.remove(product.id);
       flash(`Produit « ${product.name} » supprimé.`);
       loadProducts();
     } catch (error) {
@@ -242,6 +242,5 @@ filterEl.addEventListener("change", renderList);
 
 // Page réservée aux admins (sinon <main> est remplacé par un message)
 if (requireRole("admin")) {
-  showMockBanner();
   loadProducts();
 }

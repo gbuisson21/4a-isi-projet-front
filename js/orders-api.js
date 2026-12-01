@@ -1,5 +1,4 @@
-/* Commandes (réservations) : /api/user/orders (client) et /api/admin/orders (admin).
- * Simulation dans js/mock.js ; USE_MOCK.orders choisit. */
+/* Commandes (réservations) : /api/user/orders (client) et /api/admin/orders (admin). */
 
 /* ---------- Statuts d'une commande (partagés par toutes les pages) ---------- */
 const ORDER_STATUS = {
@@ -30,8 +29,8 @@ function normalizeOrder(order) {
 
 const ORDER_PAGE_SIZE = 1000; // le back pagine (100 par défaut) : on demande tout
 
-/* ---------- Vraie API ---------- */
-const realOrderApi = {
+/* ---------- API ---------- */
+const OrderApi = {
   /** POST /api/user/orders — body { pickup_date, products, menus } -> Order */
   create: async (body) => normalizeOrder(await api("/user/orders", {
     method: "POST",
@@ -62,15 +61,3 @@ const realOrderApi = {
   /** DELETE /api/admin/orders/{id} -> 204 */
   adminRemove: (id) => api(`/admin/orders/${id}`, { method: "DELETE" }),
 };
-
-/* ---------- Commandes pas encore branchées ----------
- * Avec auth: false, la simulation ne reconnaît pas les vrais jetons et répondrait 401,
- * ce qui déconnecterait l'utilisateur (handleAuthError) dès qu'une page charge des commandes
- * (Mon compte, Admin > Comptes…). On renvoie donc une erreur 501 qui s'affiche sans déconnecter. */
-const unavailableOrderApi = Object.fromEntries(
-  Object.keys(realOrderApi).map((name) => [name, () => Promise.reject(
-    new ApiError(501, "Les réservations ne sont pas encore disponibles (routes en cours de développement côté back)."),
-  )]),
-);
-
-const OrderApi = !USE_MOCK.orders ? realOrderApi : USE_MOCK.auth ? mockOrderApi : unavailableOrderApi;

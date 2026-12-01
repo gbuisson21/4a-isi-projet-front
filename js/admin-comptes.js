@@ -95,7 +95,6 @@ if (requireRole("admin")) {
       renderStats();
       renderList();
     } catch (error) {
-      if (error.status === 404 && !USE_MOCK.auth) error.message = "La route GET /api/admin/users n'existe pas encore côté back.";
       showError(listEl, error);
     }
   }
@@ -123,6 +122,5 @@ if (requireRole("admin")) {
   searchEl.addEventListener("input", renderList);
   filterEl.addEventListener("change", renderList);
 
-  showMockBanner();
   loadUsers();
 }

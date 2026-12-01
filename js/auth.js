@@ -1,5 +1,4 @@
-/* Comptes : session locale, appels /api/user/* et /api/admin/users/*, accès aux pages.
- * Simulation dans js/mock.js ; USE_MOCK.auth choisit. */
+/* Comptes : session locale, appels /api/user/* et /api/admin/users/*, accès aux pages. */
 
 /* ---------- Session (jeton + rôle gardés dans le navigateur) ---------- */
 const Session = {
@@ -29,8 +28,8 @@ const Session = {
   },
 };
 
-/* ---------- Vraie API ---------- */
-const realAuthApi = {
+/* ---------- API ---------- */
+const AuthApi = {
   /** POST /api/user/register -> { id, username, password } (mot de passe affiché une seule fois) */
   register: (username) => api("/user/register", { method: "POST", body: { username } }),
   /** POST /api/user/login -> { access_token, token_type, role } */
@@ -41,13 +40,11 @@ const realAuthApi = {
   /** PUT /api/user/change-password -> 204 (401 = ancien mot de passe faux, pas une session expirée) */
   changePassword: (old_password, new_password) =>
     api("/user/change-password", { method: "PUT", body: { old_password, new_password }, handleAuth: false }),
-  /** GET /api/admin/users -> User[]  ⚠️ route absente d'API.md, à ajouter côté back */
+  /** GET /api/admin/users -> User[] */
   listUsers: () => api("/admin/users"),
   /** PUT /api/admin/users/{id}/lock -> User */
   setLocked: (id, locked) => api(`/admin/users/${id}/lock`, { method: "PUT", body: { locked } }),
 };
-
-const AuthApi = USE_MOCK.auth ? mockAuthApi : realAuthApi;
 
 /* ---------- Accès aux pages ---------- */
 

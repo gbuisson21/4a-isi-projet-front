@@ -213,7 +213,6 @@ if (requireRole("admin")) {
   searchEl.addEventListener("input", renderList);
   statusEl.addEventListener("change", renderList);
 
-  showMockBanner();
   renderUserFilter();
   loadOrders();
 }

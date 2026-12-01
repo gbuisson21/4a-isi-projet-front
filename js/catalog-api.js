@@ -1,11 +1,7 @@
-/* Catalogue : produits, menus (public + admin) et planning.
- * Chaque objet a la même forme en vrai et en simulé (js/mock.js).
- * - Pages publiques : ProductsApi, MenusApi, PlanningApi    -> USE_MOCK.catalog
- * - Pages admin (Menus, Produits, Fermetures) : AdminProductsApi, AdminMenusApi,
- *   AdminClosuresApi                                         -> USE_MOCK.catalogAdmin
- *   (les pages admin lisent et écrivent à la même source, pour ne pas mélanger vraies et fausses données). */
+/* Catalogue : produits, menus et planning (pages publiques) et leur gestion (pages admin),
+ * plus les jours de fermeture (Admin > Fermetures). */
 
-const realProductsApi = {
+const ProductsApi = {
   /** GET /api/products -> Product[] (le back pagine : on demande une grande page) */
   list: () => api("/products", { params: { page: 0, size: 100 } }),
   /** GET /api/products/{id} -> Product */
@@ -20,7 +16,7 @@ const realProductsApi = {
   remove: (id) => api(`/admin/products/${id}`, { method: "DELETE" }),
 };
 
-const realMenusApi = {
+const MenusApi = {
   /** GET /api/menus — `date` optionnelle ("YYYY-MM-DD") -> Menu[] */
   list: ({ date } = {}) => api("/menus", { params: { date } }),
   /** GET /api/menus/{id} -> Menu */
@@ -33,12 +29,12 @@ const realMenusApi = {
   remove: (id) => api(`/admin/menus/${id}`, { method: "DELETE" }),
 };
 
-const realPlanningApi = {
+const PlanningApi = {
   /** GET /api/planning?start_date=&end_date= -> PlanningDay[] */
   get: ({ start_date, end_date }) => api("/planning", { params: { start_date, end_date } }),
 };
 
-const realClosuresApi = {
+const ClosuresApi = {
   /** GET /api/admin/closures?from_date= -> Closure[] ({ id, date, reason }), triées par date */
   list: ({ from_date } = {}) => api("/admin/closures", { params: { from_date } }),
   /** POST /api/admin/closures — body { date, reason? } -> Closure (409 si le jour est déjà fermé) */
@@ -46,11 +42,3 @@ const realClosuresApi = {
   /** DELETE /api/admin/closures/{id} */
   remove: (id) => api(`/admin/closures/${id}`, { method: "DELETE" }),
 };
-
-const ProductsApi = USE_MOCK.catalog ? mockProductsApi : realProductsApi;
-const MenusApi = USE_MOCK.catalog ? mockMenusApi : realMenusApi;
-const PlanningApi = USE_MOCK.catalog ? mockPlanningApi : realPlanningApi;
-
-const AdminProductsApi = USE_MOCK.catalogAdmin ? mockProductsApi : realProductsApi;
-const AdminMenusApi = USE_MOCK.catalogAdmin ? mockMenusApi : realMenusApi;
-const AdminClosuresApi = USE_MOCK.catalogAdmin ? mockClosuresApi : realClosuresApi;

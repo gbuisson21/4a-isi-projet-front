@@ -78,5 +78,4 @@ allBtn.addEventListener("click", () => {
   loadMenus();
 });
 
-showMockBanner();
 loadMenus();

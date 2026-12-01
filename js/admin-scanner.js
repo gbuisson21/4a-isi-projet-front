@@ -4,7 +4,6 @@
  *  - caméra en direct : on copie régulièrement l'image de #scan-video dans un canvas et on
  *    la passe à jsQR (le navigateur n'autorise la caméra qu'en HTTPS ou sur localhost) ;
  *  - repli « Photo du QR » : une photo prise ou choisie sur l'appareil, décodée de la même façon.
- * Bouton « Simuler un scan » : seulement en mode démo (USE_MOCK.orders).
  *
  * Le QR contient le jeton du back : on lit le numéro de commande dedans pour afficher la commande,
  * puis « Valider » renvoie le jeton à POST /api/admin/orders/check (qui vérifie la signature).
@@ -66,7 +65,7 @@ function initScanner({ onValidate }) {
     }
     try {
       cameraStream = await navigator.mediaDevices.getUserMedia({ video: { facingMode: "environment" }, audio: false });
-      if (!scanDialog.open || stepCamera.hidden) { stopCamera(); return; } // fermé ou scan simulé entre-temps
+      if (!scanDialog.open || stepCamera.hidden) { stopCamera(); return; } // fermé ou code déjà lu entre-temps
       scanVideo.srcObject = cameraStream;
       await scanVideo.play();
       scanPlaceholder.hidden = true;
@@ -194,19 +193,6 @@ function initScanner({ onValidate }) {
     }
   });
   scanDialog.addEventListener("close", stopCamera);
-
-  // Démo : « scanne » le QR d'une commande à retirer (ou de n'importe quelle commande s'il n'y en a plus).
-  // Seulement en simulation : avec le vrai back, seul le client peut obtenir le jeton de sa commande.
-  const simulateBtn = document.getElementById("simulate-scan");
-  simulateBtn.hidden = !USE_MOCK.orders;
-  simulateBtn.addEventListener("click", async () => {
-    const all = await OrderApi.adminList().catch(() => []);
-    const pending = all.filter((o) => o.status === "pending");
-    const pendingToday = pending.filter((o) => o.pickup_date === toIsoDate(new Date()));
-    const pool = pendingToday.length ? pendingToday : pending.length ? pending : all;
-    const order = pool[Math.floor(Math.random() * pool.length)];
-    onQrDecoded(`KFET-RES-${order?.id ?? 0}`);
-  });
 
   // Repli : décoder une photo du QR code (prise avec l'appareil ou choisie dans la galerie)
   const photoInput = document.getElementById("scan-photo");

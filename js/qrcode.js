@@ -14,24 +14,20 @@ function isJwt(text) {
 }
 
 /**
- * Numéro de commande contenu dans un code scanné ou saisi (ou null) :
- *  - jeton du back : on lit le champ `sub` du JWT (simple lecture pour afficher la commande,
- *    la signature n'est vérifiée que par le back au moment de valider) ;
- *  - jeton simulé « KFET-RES-12 », « n°12 » ou « 12 ».
+ * Numéro de commande contenu dans le jeton d'un QR code scanné ou collé (ou null).
+ * On lit le champ `sub` du JWT : simple lecture pour afficher la commande,
+ * la signature n'est vérifiée que par le back au moment de valider.
  */
 function orderIdFromCode(text) {
   const code = String(text).trim();
-  if (isJwt(code)) {
-    try {
-      const payload = code.split(".")[1].replace(/-/g, "+").replace(/_/g, "/");
-      const id = Number(JSON.parse(atob(payload)).sub);
-      return Number.isInteger(id) && id > 0 ? id : null;
-    } catch {
-      return null;
-    }
+  if (!isJwt(code)) return null;
+  try {
+    const payload = code.split(".")[1].replace(/-/g, "+").replace(/_/g, "/");
+    const id = Number(JSON.parse(atob(payload)).sub);
+    return Number.isInteger(id) && id > 0 ? id : null;
+  } catch {
+    return null;
   }
-  const match = code.match(/^(?:KFET-RES-|n°\s*)?(\d+)$/i);
-  return match ? Number(match[1]) : null;
 }
 
 /** Renvoie le SVG (chaîne) du QR code encodant `text`. */
