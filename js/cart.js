@@ -14,13 +14,13 @@ const clampQuantity = (value) => Math.min(MAX_QUANTITY, Math.max(1, Math.round(N
 const Cart = {
   KEY: "kfet-cart",
 
-  /** { date: "YYYY-MM-DD" | "", lines: [{ type: "menu"|"product", id, name, unit_price, quantity, start_date?, end_date? }] } */
+  /** { date: "YYYY-MM-DD" | "", time: "HH:MM" | "", lines: [{ type: "menu"|"product", id, name, unit_price, quantity, start_date?, end_date? }] } */
   get() {
     try {
       const cart = JSON.parse(localStorage.getItem(this.KEY));
-      if (cart && Array.isArray(cart.lines)) return cart;
+      if (cart && Array.isArray(cart.lines)) return { date: "", time: "", ...cart };
     } catch { /* panier vide */ }
-    return { date: "", lines: [] };
+    return { date: "", time: "", lines: [] };
   },
 
   save(cart) {
@@ -60,8 +60,14 @@ const Cart = {
     this.save(cart);
   },
 
+  setTime(time) {
+    const cart = this.get();
+    cart.time = time;
+    this.save(cart);
+  },
+
   clear() {
-    this.save({ date: "", lines: [] });
+    this.save({ date: "", time: "", lines: [] });
   },
 
   /** Jours de retrait possibles : aujourd'hui ou plus tard, et dans la période de chaque menu. */
@@ -173,10 +179,20 @@ function buildCartDialog() {
     }
   });
 
+  cartDialog.addEventListener("input", (event) => {
+    if (event.target.name === "pickup_time") {
+      Cart.setTime(event.target.value);
+      updatePickupPreview();
+    }
+  });
+
   cartDialog.addEventListener("change", (event) => {
     if (event.target.name === "pickup_date") {
       Cart.setDate(event.target.value);
       renderCart();
+    } else if (event.target.name === "pickup_time") {
+      Cart.setTime(event.target.value);
+      updatePickupPreview();
     }
   });
 
@@ -187,6 +203,23 @@ function openCart() {
   if (!cartDialog) buildCartDialog();
   renderCart();
   if (!cartDialog.open) cartDialog.showModal();
+}
+
+function pickupPreviewText(date, time) {
+  if (!date) return "";
+  if (time) return `À récupérer à la Kfet le ${formatPickup(date, time)}. Paiement sur place.`;
+  return `À récupérer à la Kfet le ${formatDate(parseDate(date))}. Choisissez l'heure de retrait.`;
+}
+
+function updatePickupPreview() {
+  const cart = Cart.get();
+  const preview = document.getElementById("cart-pickup-preview");
+  if (preview) preview.textContent = pickupPreviewText(cart.date, cart.time);
+  const errorEl = document.getElementById("cart-error");
+  if (errorEl && !errorEl.hidden) {
+    errorEl.textContent = "";
+    errorEl.hidden = true;
+  }
 }
 
 function renderCart(errorMessage = "") {
@@ -210,6 +243,9 @@ function renderCart(errorMessage = "") {
   const conflict = max && min > max;
   const date = cart.date && cart.date >= min && (!max || cart.date <= max) ? cart.date : (conflict ? "" : min);
   if (date !== cart.date && !conflict) Cart.setDate(date);
+  const today = toIsoDate(new Date());
+  const minTime = date === today ? toIsoTime(new Date()) : "";
+  const time = cart.time || "";
 
   const lines = cart.lines.map((l) => `
     <li class="cart-line">
@@ -231,13 +267,19 @@ function renderCart(errorMessage = "") {
     <form id="cart-form" novalidate>
       <div class="dialog__body">
         <ul class="cart-lines">${lines}</ul>
-        <label class="field">
-          <span class="field__label">Retrait le</span>
-          <input class="input" name="pickup_date" type="date" value="${date}" min="${min}" ${max ? `max="${max}"` : ""} required ${conflict ? "disabled" : ""}>
-        </label>
+        <div class="field-row field-row--2">
+          <label class="field">
+            <span class="field__label">Retrait le</span>
+            <input class="input" name="pickup_date" type="date" value="${date}" min="${min}" ${max ? `max="${max}"` : ""} required ${conflict ? "disabled" : ""}>
+          </label>
+          <label class="field">
+            <span class="field__label">À</span>
+            <input class="input" name="pickup_time" type="time" value="${time}" ${minTime ? `min="${minTime}"` : ""} required ${conflict ? "disabled" : ""}>
+          </label>
+        </div>
         ${conflict
           ? `<p class="state state--error form-error">Les menus de votre panier ne sont pas disponibles le même jour. Retirez-en un pour continuer.</p>`
-          : `<p class="order-date">${date ? `À récupérer à la Kfet le ${formatDate(parseDate(date))}. Paiement sur place.` : ""}</p>`}
+          : `<p class="order-date" id="cart-pickup-preview">${pickupPreviewText(date, time)}</p>`}
         <div class="order-total">
           <span>Total à payer au retrait</span>
           <span class="price">${formatPrice(Cart.total(cart))}</span>
@@ -261,11 +303,22 @@ async function submitCart(event) {
     renderCart("Choisissez une date de retrait.");
     return;
   }
+  if (!cart.time) {
+    renderCart("Choisissez une heure de retrait.");
+    return;
+  }
+  const now = new Date();
+  const today = toIsoDate(now);
+  if (cart.date < today || (cart.date === today && cart.time < toIsoTime(now))) {
+    renderCart("L'heure de retrait doit être dans le futur.");
+    return;
+  }
 
   submit.disabled = true;
   try {
+    const pickupIso = parseDateTime(cart.date, cart.time).toISOString().replace(/\.\d{3}Z$/, "Z");
     const reservation = await OrderApi.create({
-      pickup_date: cart.date,
+      pickup_date: pickupIso,
       menus: cart.lines.filter((l) => l.type === "menu").map((l) => ({ menu_id: l.id, quantity: l.quantity })),
       products: cart.lines.filter((l) => l.type === "product").map((l) => ({ product_id: l.id, quantity: l.quantity })),
     });
@@ -289,7 +342,7 @@ function showOrderDone(reservation) {
     <div class="dialog__body">
       <p class="order-done__lead">Réservation n°${reservation.id} enregistrée.</p>
       <dl class="created__creds">
-        <dt>Retrait</dt><dd>${formatDate(parseDate(reservation.pickup_date))}</dd>
+        <dt>Retrait</dt><dd>${formatPickup(reservation.pickup_date, reservation.pickup_time)}</dd>
         <dt>Commande</dt><dd>${lines}</dd>
         <dt>À payer</dt><dd>${formatPrice(reservation.total_price)}</dd>
       </dl>

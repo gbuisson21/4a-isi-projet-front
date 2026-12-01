@@ -20,6 +20,20 @@ function toIsoDate(date) {
   return `${y}-${m}-${d}`;
 }
 
+/** Date -> "12:30" (heure locale). */
+function toIsoTime(date) {
+  const h = String(date.getHours()).padStart(2, "0");
+  const m = String(date.getMinutes()).padStart(2, "0");
+  return `${h}:${m}`;
+}
+
+/** "2026-11-20", "12:30" -> Date locale. */
+function parseDateTime(dateIso, timeIso = "00:00") {
+  const [y, m, d] = dateIso.split("-").map(Number);
+  const [hh, mm] = (timeIso || "00:00").split(":").map(Number);
+  return new Date(y, m - 1, d, hh || 0, mm || 0);
+}
+
 function addDays(date, days) {
   const copy = new Date(date);
   copy.setDate(copy.getDate() + days);
@@ -34,6 +48,12 @@ function mondayOf(date) {
 
 function formatDate(date, options = { weekday: "long", day: "numeric", month: "long" }) {
   return date.toLocaleDateString("fr-FR", options);
+}
+
+/** Formate la date (et l'heure si présente) d'un retrait : "mercredi 2 décembre à 12:30". */
+function formatPickup(dateIso, timeIso = "", dateOptions) {
+  const day = formatDate(parseDate(dateIso), dateOptions);
+  return timeIso ? `${day} à ${timeIso}` : day;
 }
 
 /** Échappe le texte venant de l'API avant de l'insérer en HTML. */

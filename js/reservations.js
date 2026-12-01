@@ -58,7 +58,7 @@ if (requireRole("user")) {
         ${qr}
         <div class="reservation__info">
           <div class="reservation__head">
-            <span class="reservation__date">${formatDate(parseDate(r.pickup_date))}</span>
+            <span class="reservation__date">${formatPickup(r.pickup_date, r.pickup_time)}</span>
             <span class="badge badge--pending">${countdown(r.pickup_date)}</span>
           </div>
           <ul class="reservation__lines">${linesHtml(r)}</ul>
@@ -79,7 +79,7 @@ if (requireRole("user")) {
       <article class="reservation reservation--past">
         <div class="reservation__info">
           <div class="reservation__head">
-            <span class="reservation__date">${formatDate(parseDate(r.pickup_date), { weekday: "long", day: "numeric", month: "long", year: "numeric" })}</span>
+            <span class="reservation__date">${formatPickup(r.pickup_date, r.pickup_time, { weekday: "long", day: "numeric", month: "long", year: "numeric" })}</span>
             ${badge}
           </div>
           <ul class="reservation__lines">${linesHtml(r)}</ul>
@@ -92,9 +92,13 @@ if (requireRole("user")) {
 
   function render() {
     const upcoming = reservations.filter(isUpcoming)
-      .sort((a, b) => a.pickup_date.localeCompare(b.pickup_date) || a.id - b.id);
+      .sort((a, b) => a.pickup_date.localeCompare(b.pickup_date)
+        || (a.pickup_time || "99:99").localeCompare(b.pickup_time || "99:99")
+        || a.id - b.id);
     const past = reservations.filter((r) => !isUpcoming(r))
-      .sort((a, b) => b.pickup_date.localeCompare(a.pickup_date) || b.id - a.id);
+      .sort((a, b) => b.pickup_date.localeCompare(a.pickup_date)
+        || b.pickup_time.localeCompare(a.pickup_time)
+        || b.id - a.id);
 
     panels.upcoming.tab.textContent = `${panels.upcoming.label} (${upcoming.length})`;
     panels.history.tab.textContent = `${panels.history.label} (${past.length})`;
@@ -137,7 +141,7 @@ if (requireRole("user")) {
     document.getElementById("qr-dialog-token").value = token;
     qrDialog.querySelector("[data-copy-token]").textContent = "Copier";
     document.getElementById("qr-dialog-info").textContent =
-      `Réservation n°${reservation.id} · ${formatDate(parseDate(reservation.pickup_date))} · ${formatPrice(reservation.total_price)}`;
+      `Réservation n°${reservation.id} · ${formatPickup(reservation.pickup_date, reservation.pickup_time)} · ${formatPrice(reservation.total_price)}`;
     qrDialog.showModal();
   }
 

@@ -147,7 +147,7 @@ function initScanner({ onValidate }) {
     let notice = "";
     if (justValidated) notice = `<p class="scan-result__done">✓ Retrait validé. Encaissez ${formatPrice(order.total_price)}.</p>`;
     else if (order.status !== "pending") notice = `<p class="scan-result__warn">Cette commande a déjà été traitée (${status.label.toLowerCase()}).</p>`;
-    else if (order.pickup_date !== today) notice = `<p class="scan-result__warn">Attention : retrait prévu le ${formatDate(parseDate(order.pickup_date))}, pas aujourd'hui.</p>`;
+    else if (order.pickup_date !== today) notice = `<p class="scan-result__warn">Attention : retrait prévu le ${formatPickup(order.pickup_date, order.pickup_time)}, pas aujourd'hui.</p>`;
 
     const warn = !justValidated && (order.status !== "pending" || order.pickup_date !== today);
     scanResultEl.innerHTML = `
@@ -156,7 +156,7 @@ function initScanner({ onValidate }) {
           <span class="scan-result__icon" aria-hidden="true">${justValidated ? "✓" : warn ? "!" : "#"}</span>
           <div>
             <p class="scan-result__title">N°${order.id} · ${escapeHtml(order.user.username)}</p>
-            <p class="scan-result__sub">Retrait ${formatDate(parseDate(order.pickup_date))} · <span class="badge ${status.badge}">${status.label}</span></p>
+            <p class="scan-result__sub">Retrait ${formatPickup(order.pickup_date, order.pickup_time)} · <span class="badge ${status.badge}">${status.label}</span></p>
           </div>
         </div>
       </div>

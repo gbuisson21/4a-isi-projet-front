@@ -1032,6 +1032,7 @@ a.admin-row__name:hover { text-decoration: underline; }
   .input--stock { flex: 1; width: auto; }
   .field-row { grid-template-columns: 1fr 1fr; }
   .field-row > :first-child { grid-column: 1 / -1; }
+  .field-row--2 > :first-child { grid-column: auto; }
   .dialog__foot .btn { flex: 1; }
   .dialog__foot .btn:first-child { border-left: 0; }
   .nav__user { max-width: 9ch; font-size: 0.8rem; }

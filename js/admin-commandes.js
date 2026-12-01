@@ -50,7 +50,7 @@ if (requireRole("admin")) {
             <a class="admin-row__name" href="admin-commandes.html?user_id=${order.user.id}" title="Toutes les commandes de ${escapeHtml(order.user.username)}">${escapeHtml(order.user.username)}</a>
             <span class="badge ${status.badge}">${status.label}</span>
           </div>
-          <div class="admin-row__meta">Retrait ${formatDate(parseDate(order.pickup_date))}</div>
+          <div class="admin-row__meta">Retrait ${formatPickup(order.pickup_date, order.pickup_time)}</div>
           <ul class="order-row__lines">${lines}</ul>
         </div>
         <span class="price admin-row__price">${formatPrice(order.total_price)}</span>
@@ -67,6 +67,9 @@ if (requireRole("admin")) {
     const filtered = orders
       .filter((o) => !status || o.status === status)
       .filter((o) => !query || o.user.username.toLowerCase().includes(query) || String(o.id) === query);
+    if (day) {
+      filtered.sort((a, b) => (a.pickup_time || "99:99").localeCompare(b.pickup_time || "99:99") || a.id - b.id);
+    }
 
     let empty = "Aucune commande ne correspond.";
     if (!orders.length) empty = day ? "Aucune commande pour ce jour." : "Aucune commande.";

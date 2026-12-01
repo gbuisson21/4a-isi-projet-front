@@ -15,16 +15,24 @@ function orderStatusBadge(status) {
 }
 
 /* ---------- Dates ----------
- * Le back renvoie pickup_date en datetime UTC : un retrait le 2 décembre arrive sous la forme
- * "2026-12-01T23:00:00Z" (minuit à Paris). Tout le front compare des jours "YYYY-MM-DD" :
- * on convertit donc en jour LOCAL (couper la chaîne donnerait la veille). */
-function toLocalDay(value) {
-  return value.includes("T") ? toIsoDate(new Date(value)) : value;
+ * Le back renvoie pickup_date en datetime UTC : un retrait le 2 décembre à 12h30 arrive sous
+ * la forme "2026-12-02T11:30:00Z" (ou "2026-12-01T23:00:00Z" pour minuit à Paris).
+ * Tout le front compare des jours "YYYY-MM-DD" : on extrait donc le jour LOCAL dans
+ * `pickup_date` et l'heure LOCALE ("HH:MM") dans `pickup_time`. */
+function splitPickupDateTime(value) {
+  if (!value || !value.includes("T")) return { pickup_date: value, pickup_time: "" };
+  const dt = new Date(value);
+  const time = toIsoTime(dt);
+  return {
+    pickup_date: toIsoDate(dt),
+    // Les commandes enregistrées sans heure arrivaient à minuit local ("00:00")
+    pickup_time: time === "00:00" ? "" : time,
+  };
 }
 
-/** Commande du back -> même forme que partout dans le front (pickup_date en "YYYY-MM-DD"). */
+/** Commande du back -> même forme que partout dans le front (pickup_date en "YYYY-MM-DD", pickup_time en "HH:MM"). */
 function normalizeOrder(order) {
-  return { ...order, pickup_date: toLocalDay(order.pickup_date) };
+  return { ...order, ...splitPickupDateTime(order.pickup_date) };
 }
 
 const ORDER_PAGE_SIZE = 1000; // le back pagine (100 par défaut) : on demande tout
