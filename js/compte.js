@@ -69,7 +69,6 @@ if (requireRole("user")) {
 
   document.getElementById("logout").addEventListener("click", logout);
 
-  showMockBanner();
   loadProfile();
   loadReservationsSummary();
 }

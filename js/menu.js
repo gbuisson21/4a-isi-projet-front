@@ -65,5 +65,4 @@ if (from && from.origin === location.origin) {
   }
 }
 
-showMockBanner();
 loadMenu();

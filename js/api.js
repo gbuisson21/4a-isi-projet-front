@@ -1,29 +1,10 @@
-/* Client HTTP commun à toutes les pages + configuration.
+/* Client HTTP commun à toutes les pages.
  *
  * - Servi par FastAPI (port 8000)  -> appels relatifs sur /api
  * - Servi ailleurs (Live Server…)  -> appels vers http://localhost:8000/api
  *   (nécessite CORSMiddleware côté back)
  */
 const API_BASE = location.port === "8000" ? "/api" : "http://localhost:8000/api";
-
-/* Données simulées dans le navigateur (js/mock.js) tant que les routes du back ne sont pas prêtes.
- * Passer un domaine à false pour utiliser le vrai back sur ce domaine :
- *   - catalog      : produits, menus et planning en lecture (pages publiques)
- *   - catalogAdmin : page Admin > Menus (liste + création / modification / suppression)
- *   - auth         : inscription, connexion, profil, comptes (admin)
- *   - orders       : réservations (utilisateur + admin)
- * ⚠️ catalogAdmin doit avoir la même valeur que auth : la simulation et le vrai back
- *    ne reconnaissent chacun que leurs propres jetons.
- *    orders: true avec auth: false -> réservations affichées comme « indisponibles » (cf. orders-api.js). */
-const USE_MOCK = {
-  catalog: false,
-  catalogAdmin: false,
-  auth: false,
-  orders: false,
-};
-
-/** true si au moins un domaine est simulé (pour le bandeau « Mode démo »). */
-const ANY_MOCK = Object.values(USE_MOCK).some(Boolean);
 
 class ApiError extends Error {
   constructor(status, message) {
@@ -37,7 +18,7 @@ class ApiError extends Error {
 /** Défini par auth.js : vide la session et renvoie vers la connexion. */
 let onUnauthorized = null;
 
-/** À appeler sur toute erreur d'API (vraie ou simulée). Ne fait rien si on n'était pas connecté. */
+/** À appeler sur toute erreur d'API. Ne fait rien si on n'était pas connecté. */
 function handleAuthError(error) {
   if (error?.status === 401 && localStorage.getItem("token") && onUnauthorized) onUnauthorized();
 }
@@ -88,13 +69,4 @@ async function api(path, { method = "GET", body, params, handleAuth = true } = {
     throw error;
   }
   return data;
-}
-
-/** Bandeau affiché tant que des données sont simulées. */
-function showMockBanner(text = "Mode démo : les données sont simulées dans le navigateur (USE_MOCK dans js/api.js).") {
-  if (!ANY_MOCK) return;
-  const banner = document.createElement("p");
-  banner.className = "mock-banner";
-  banner.textContent = text;
-  document.querySelector("main")?.prepend(banner);
 }

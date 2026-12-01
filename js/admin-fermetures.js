@@ -1,5 +1,5 @@
 /* Page Admin > Fermetures : liste (GET), ajout (POST) et suppression (DELETE)
- * sur /api/admin/closures. Les appels passent par AdminClosuresApi (js/catalog-api.js).
+ * sur /api/admin/closures. Les appels passent par ClosuresApi (js/catalog-api.js).
  * Le planning public (GET /api/planning) affiche ensuite ces jours comme fermés. */
 
 const listEl = document.getElementById("closures");
@@ -65,7 +65,7 @@ function renderList() {
 async function loadClosures() {
   showLoading(listEl);
   try {
-    closures = await AdminClosuresApi.list();
+    closures = await ClosuresApi.list();
     renderList();
   } catch (error) {
     showError(listEl, error);
@@ -84,7 +84,7 @@ form.addEventListener("submit", async (event) => {
 
   addBtn.disabled = true;
   try {
-    const created = await AdminClosuresApi.create({ date, reason: reason || null });
+    const created = await ClosuresApi.create({ date, reason: reason || null });
     flash(`Fermeture ajoutée : ${formatDate(parseDate(created.date))}${created.reason ? ` (${created.reason})` : ""}.`);
     form.reset();
     form.elements.date.min = today();
@@ -109,7 +109,7 @@ listEl.addEventListener("click", async (event) => {
 
   deleteBtn.disabled = true;
   try {
-    await AdminClosuresApi.remove(closure.id);
+    await ClosuresApi.remove(closure.id);
     flash(`La Kfet est de nouveau ouverte le ${label}.`);
     loadClosures();
   } catch (error) {
@@ -123,6 +123,5 @@ showPastEl.addEventListener("change", renderList);
 // Page réservée aux admins (sinon <main> est remplacé par un message)
 if (requireRole("admin")) {
   form.elements.date.min = today();
-  showMockBanner();
   loadClosures();
 }

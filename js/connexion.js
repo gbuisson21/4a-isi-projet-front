@@ -152,4 +152,3 @@ if (session) {
   if (location.hash === "#inscription") showTab("register");
 }
 
-showMockBanner("Mode démo : comptes simulés. Essayez admin / admin1234 ou alice / alice1234 (chloe / chloe1234 est bloqué).");

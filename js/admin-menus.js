@@ -1,5 +1,5 @@
 /* Page Admin > Menus : liste + création (POST), modification (PUT) et suppression (DELETE)
- * sur /api/admin/menus. Les appels passent par AdminMenusApi / AdminProductsApi (js/catalog-api.js). */
+ * sur /api/admin/menus. Les appels passent par MenusApi / ProductsApi (js/catalog-api.js). */
 
 const listEl = document.getElementById("menus");
 const searchEl = document.getElementById("search");
@@ -59,7 +59,7 @@ function renderList() {
 async function loadMenus() {
   showLoading(listEl);
   try {
-    menus = await AdminMenusApi.list();
+    menus = await MenusApi.list();
     renderList();
   } catch (error) {
     showError(listEl, error);
@@ -138,7 +138,7 @@ async function openForm(menu = null) {
   if (!products.length) {
     productListEl.innerHTML = `<p class="picker__empty">Chargement…</p>`;
     try {
-      products = await AdminProductsApi.list();
+      products = await ProductsApi.list();
     } catch (error) {
       productListEl.innerHTML = `<p class="picker__empty">${escapeHtml(error.message)}</p>`;
       return;
@@ -179,10 +179,10 @@ form.addEventListener("submit", async (event) => {
   submitBtn.disabled = true;
   try {
     if (editingId === null) {
-      const created = await AdminMenusApi.create(body);
+      const created = await MenusApi.create(body);
       flash(`Menu « ${created.name} » créé.`);
     } else {
-      const updated = await AdminMenusApi.update(editingId, body);
+      const updated = await MenusApi.update(editingId, body);
       flash(`Menu « ${updated.name} » modifié.`);
     }
     dialog.close();
@@ -215,7 +215,7 @@ listEl.addEventListener("click", async (event) => {
     if (!confirm(`Supprimer le menu « ${menu.name} » ? Cette action est définitive.`)) return;
     deleteBtn.disabled = true;
     try {
-      await AdminMenusApi.remove(menu.id);
+      await MenusApi.remove(menu.id);
       flash(`Menu « ${menu.name} » supprimé.`);
       loadMenus();
     } catch (error) {
@@ -232,6 +232,5 @@ hidePastEl.addEventListener("change", renderList);
 
 // Page réservée aux admins (sinon <main> est remplacé par un message)
 if (requireRole("admin")) {
-  showMockBanner();
   loadMenus();
 }

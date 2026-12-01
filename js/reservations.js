@@ -178,6 +178,5 @@ if (requireRole("user")) {
   });
 
   showTab(location.hash === "#historique" ? "history" : "upcoming");
-  showMockBanner();
   loadReservations();
 }

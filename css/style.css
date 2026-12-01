@@ -482,15 +482,6 @@ h1 {
 }
 .flash--error { background: var(--white); color: var(--danger); border-color: var(--danger); }
 
-.mock-banner {
-  margin: 0 0 1.5rem;
-  padding: 0.6rem 1rem;
-  border: 2px dashed var(--marine);
-  background: var(--lilas-paler);
-  font-size: 0.85rem;
-  font-weight: 700;
-}
-
 /* ---------- Fenêtre de formulaire ---------- */
 .dialog {
   width: min(720px, calc(100% - 32px));
