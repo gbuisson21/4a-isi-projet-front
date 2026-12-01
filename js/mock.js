@@ -60,8 +60,8 @@ const MockDb = (() => {
     });
     const alice = { id: 2, username: "alice" }, bob = { id: 3, username: "bob" }, dylan = { id: 5, username: "dylan" };
     return [
-      make(1, bob, -2, "no_show", [{ ...pizza, quantity: 1 }]),
-      make(7, bob, -6, "no_show", [{ ...pizza, quantity: 1 }]),
+      make(1, bob, -2, "cancelled", [{ ...pizza, quantity: 1 }]),
+      make(7, bob, -6, "cancelled", [{ ...pizza, quantity: 1 }]),
       make(2, alice, -1, "completed", [{ ...pizza, quantity: 1 }], [{ id: 8, name: "Café", unit_price: 0.5, quantity: 1 }]),
       make(3, bob, 0, "pending", [{ ...pizza, quantity: 2 }]),
       make(4, dylan, 0, "pending", [{ ...dej, quantity: 1 }]),
@@ -90,7 +90,7 @@ const MockDb = (() => {
     closures,
     menus: collection("kfet-mock-menus-v1", seedMenus),
     users: collection("kfet-mock-users-v1", seedUsers),
-    reservations: collection("kfet-mock-reservations-v3", seedReservations),
+    reservations: collection("kfet-mock-reservations-v4", seedReservations),
     round,
 
     /** Réponse simulée : copie (comme un vrai JSON) renvoyée après un petit délai réseau. */
@@ -461,6 +461,17 @@ const mockOrderApi = {
     if (!reservation) throw new ApiError(400, "QR code invalide ou expiré.");
     if (reservation.status !== "pending") throw new ApiError(400, `La commande n°${reservation.id} a déjà été traitée.`);
     reservation.status = status;
+    MockDb.reservations.save();
+    return reservation;
+  }),
+
+  /** Même contrat que POST /api/admin/orders/{id}/no-show : client absent -> « cancelled ». */
+  noShow: (id) => MockDb.respond(() => {
+    MockDb.currentAdmin();
+    const reservation = MockDb.reservations.all.find((r) => r.id === Number(id));
+    if (!reservation) throw new ApiError(404, "Commande introuvable.");
+    if (reservation.status !== "pending") throw new ApiError(400, `La commande n°${reservation.id} a déjà été traitée.`);
+    reservation.status = "cancelled";
     MockDb.reservations.save();
     return reservation;
   }),

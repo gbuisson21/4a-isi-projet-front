@@ -5,8 +5,9 @@
 const ORDER_STATUS = {
   pending: { label: "À retirer", badge: "badge--pending" },
   completed: { label: "Retirée", badge: "badge--done" },
-  cancelled: { label: "Annulée", badge: "badge--out" }, // refusée au comptoir (POST /admin/orders/check)
-  no_show: { label: "Non retirée", badge: "badge--out" }, // pas encore de route côté back
+  // Client absent (POST /admin/orders/{id}/no-show) ou refusée au comptoir.
+  // La base n'accepte pas de statut « no_show » : c'est « cancelled » qui veut dire « non retirée ».
+  cancelled: { label: "Non retirée", badge: "badge--out" },
 };
 
 function orderStatusBadge(status) {
@@ -37,11 +38,8 @@ const realOrderApi = {
     body: { products: [], menus: [], ...body }, // le back exige les deux listes
   })),
 
-  /** GET /api/user/orders -> Order[]. Le back ne filtre pas par statut : on le fait ici. */
-  list: async (status) => {
-    const orders = (await api("/user/orders")).map(normalizeOrder);
-    return status ? orders.filter((o) => o.status === status) : orders;
-  },
+  /** GET /api/user/orders?status= -> Order[] (les plus récentes d'abord) */
+  list: async (status) => (await api("/user/orders", { params: { status } })).map(normalizeOrder),
 
   /** DELETE /api/user/orders/{id} -> 204 */
   cancel: (id) => api(`/user/orders/${id}`, { method: "DELETE" }),
@@ -49,24 +47,17 @@ const realOrderApi = {
   /** GET /api/user/orders/{id}/token -> jeton signé à mettre dans le QR code */
   token: async (id) => (await api(`/user/orders/${id}/token`)).token,
 
-  /** GET /api/admin/orders — filtres optionnels { pickup_date, status, user_id } */
-  adminList: async ({ pickup_date, ...params } = {}) => {
-    // ⚠️ Le back filtre pickup_date sur le jour UTC : les commandes d'un jour (stockées à 23h UTC
-    // la veille) ne sortent pas. En attendant sa correction, on filtre le jour ici.
-    const orders = (await api("/admin/orders", { params: { ...params, size: ORDER_PAGE_SIZE } })).map(normalizeOrder);
-    return pickup_date ? orders.filter((o) => o.pickup_date === pickup_date) : orders;
-  },
+  /** GET /api/admin/orders — filtres optionnels { pickup_date (jour de Paris), status, user_id } */
+  adminList: async (params = {}) =>
+    (await api("/admin/orders", { params: { ...params, size: ORDER_PAGE_SIZE } })).map(normalizeOrder),
 
-  /** POST /api/admin/orders/check — body { status: "completed" | "cancelled", order: { token } } */
-  check: async (token, status) => {
-    try {
-      return normalizeOrder(await api("/admin/orders/check", { method: "POST", body: { status, order: { token } } }));
-    } catch (error) {
-      // Jeton illisible, falsifié ou expiré : le back répond 500 au lieu d'une erreur propre
-      if (error.status === 500) throw new ApiError(400, "QR code invalide ou expiré.");
-      throw error;
-    }
-  },
+  /** POST /api/admin/orders/check — body { status: "completed" | "cancelled", order: { token } }
+   *  (400 si le QR code est invalide ou expiré : il vaut jusqu'à la fin du jour de retrait) */
+  check: async (token, status) =>
+    normalizeOrder(await api("/admin/orders/check", { method: "POST", body: { status, order: { token } } })),
+
+  /** POST /api/admin/orders/{id}/no-show — client absent : la commande passe en « cancelled » */
+  noShow: async (id) => normalizeOrder(await api(`/admin/orders/${id}/no-show`, { method: "POST" })),
 
   /** DELETE /api/admin/orders/{id} -> 204 */
   adminRemove: (id) => api(`/admin/orders/${id}`, { method: "DELETE" }),

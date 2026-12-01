@@ -89,7 +89,7 @@ if (requireRole("admin")) {
       for (const order of orders) {
         const s = orderStats.get(order.user.id) ?? { total: 0, noShow: 0 };
         s.total += 1;
-        if (order.status === "no_show") s.noShow += 1;
+        if (order.status === "cancelled") s.noShow += 1; // « cancelled » = non retirée
         orderStats.set(order.user.id, s);
       }
       renderStats();

@@ -4,6 +4,7 @@
  *   POST   /api/admin/orders/check   { status: "completed", order: { token } }
  *          -> le back valide avec le jeton du QR code du client, pas avec le numéro :
  *             le retrait se valide donc par scan ou en collant le code, plus depuis la liste.
+ *   POST   /api/admin/orders/{id}/no-show   client absent (bouton « Non venue ») -> « cancelled »
  *   DELETE /api/admin/orders/{id}
  */
 
@@ -32,7 +33,7 @@ if (requireRole("admin")) {
     statsEl.innerHTML =
       stat(count("pending"), "À retirer") +
       stat(count("completed"), "Retirées") +
-      stat(count("no_show") + count("cancelled"), "Non retirées / annulées") +
+      stat(count("cancelled"), "Non retirées") +
       stat(formatPrice(sum("completed")), `Encaissé · ${formatPrice(sum("pending"))} attendus`);
   }
 
@@ -54,6 +55,7 @@ if (requireRole("admin")) {
         </div>
         <span class="price admin-row__price">${formatPrice(order.total_price)}</span>
         <div class="admin-row__actions">
+          ${order.status === "pending" ? `<button class="btn" type="button" data-no-show="${order.id}">Non venue</button>` : ""}
           <button class="btn btn--danger" type="button" data-delete="${order.id}" aria-label="Supprimer la commande n°${order.id}">Suppr.</button>
         </div>
       </article>`;
@@ -117,9 +119,8 @@ if (requireRole("admin")) {
 
   /* ---------- Actions ---------- */
 
-  /** Valide une commande avec le code de son QR (jeton) et met la liste à jour. */
-  async function checkOrder(code, status) {
-    const updated = await OrderApi.check(code, status);
+  /** Remplace une commande mise à jour par le back et rafraîchit l'affichage. */
+  function replaceOrder(updated) {
     const index = orders.findIndex((o) => o.id === updated.id);
     if (index >= 0) orders[index] = updated;
     renderStats();
@@ -127,7 +128,27 @@ if (requireRole("admin")) {
     return updated;
   }
 
+  /** Valide une commande avec le code de son QR (jeton) et met la liste à jour. */
+  async function checkOrder(code, status) {
+    return replaceOrder(await OrderApi.check(code, status));
+  }
+
   listEl.addEventListener("click", async (event) => {
+    const noShowBtn = event.target.closest("[data-no-show]");
+    if (noShowBtn) {
+      const order = orders.find((o) => o.id === Number(noShowBtn.dataset.noShow));
+      if (!confirm(`Marquer la commande n°${order.id} de ${order.user.username} comme non retirée ?`)) return;
+      noShowBtn.disabled = true;
+      try {
+        replaceOrder(await OrderApi.noShow(order.id));
+        flash(`Commande n°${order.id} marquée non retirée.`);
+      } catch (error) {
+        flash(error.message, true);
+        noShowBtn.disabled = false;
+      }
+      return;
+    }
+
     const deleteBtn = event.target.closest("[data-delete]");
     if (deleteBtn) {
       const order = orders.find((o) => o.id === Number(deleteBtn.dataset.delete));
